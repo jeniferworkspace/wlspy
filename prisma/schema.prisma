@@ -1,0 +1,316 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+// Looking for ways to speed up your queries, or scale easily with your serverless or edge functions?
+// Try Prisma Accelerate: https://pris.ly/cli/accelerate-init
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "mysql"
+  url      = env("DATABASE_URL")
+}
+
+enum UserType {
+  wlspy
+  affiliate
+}
+
+enum CouponType {
+  percentage
+  fixed
+}
+
+enum CouponValidity {
+  one_time
+  life_time
+}
+
+enum PaymentStatus {
+  succeeded
+  pending
+  failed
+  cancelled
+}
+
+model User {
+  id    Int     @default(autoincrement()) @id 
+  first_name  String? 
+  last_name  String? 
+  email String 
+  business_name  String? 
+  password  String? 
+  street  String? 
+  house_number  String? 
+  zip_code  String? 
+  state  String? 
+  country  String? 
+  company_reg_number  String? 
+  tax_number  String? 
+  affiliate_code  String? 
+  iban  String?
+  coupon_code  String?
+  address  String?
+  ip_address1  String?
+  ip_address2  String?
+  ip_address3  String?
+
+  has_active_subscription Boolean @default(false)
+  // subscription_end    DateTime?
+  // stripe_customer_id  String?
+  // current_plan        String? // Just store plan name
+
+  revenue Decimal 
+  user_type  UserType 
+  is_active   Boolean         @default(true)
+  createdAt                     DateTime  @default(now())
+  updatedAt                     DateTime  @updatedAt
+  profile_image_url String?
+  reset_token       String?
+  reset_token_expiry DateTime?
+
+  // Add this relation for saved ads
+  savedAds SavedAd[]
+  payments Payment[]
+
+  @@unique([email, user_type])
+  @@map("user")
+}
+
+model Payment {
+  id                String   @id @default(cuid())
+  user_id           Int
+  stripe_payment_intent_id String @unique
+  plan_name         String   // Store which plan was purchased
+  session_id        String   @default("test")
+  amount            Decimal  
+  currency          String   @default("usd")
+  status            PaymentStatus
+  subscription_period_start DateTime?
+  subscription_period_end   DateTime?
+  created_at        DateTime @default(now())
+  
+  user User @relation(fields: [user_id], references: [id], onDelete: Cascade)
+  
+  @@map("payment")
+}
+
+model Coupon {
+  id          Int             @id @default(autoincrement())
+  code        String          @unique
+  type        CouponType
+  validity    CouponValidity
+  expire_date DateTime?
+  amount      Decimal 
+  used_count  Int             @default(0)
+  is_active   Boolean         @default(true)
+  created_at  DateTime        @default(now())
+  updated_at  DateTime        @updatedAt
+
+  @@map("coupon")
+}
+
+model Ad {
+  id                            Int      @id @default(autoincrement())
+  ad_archive_id                 String   @unique
+  page_id                       String
+  page_name                     String
+  ad_snapshot_url               String   @db.Text
+  ad_creative_body              String   @db.Text
+  ad_creative_link_caption      String?  @db.Text
+  ad_creative_link_description  String?  @db.Text
+  ad_creative_link_title        String?  @db.Text
+  ad_delivery_start_time        DateTime?
+  ad_delivery_stop_time         DateTime?
+  advertiser_name               String
+  currency                      String?
+  demographics                  String?  @db.Text
+  impressions                   Int?
+  region_distribution           String?  @db.Text
+  total                         Int?
+  total_active_time             Float?
+  collation_count               Int?
+  page_like_count               Int?
+  cta_text                      String?  @db.Text
+  cta_type                      String?  @db.Text
+  caption                       String?  @db.Text
+  categories                    String?  @db.Text
+  publisher_platform            Json?
+  disclaimer_label              String?  @db.Text
+  page_profile_uri              String?
+  page_profile_picture_url      String?  @db.Text
+  is_active                     Boolean  @default(true)
+  is_profile_page               Boolean?
+  display_format                String?
+  page_categories               String?  @db.Text
+  spend                         Float?
+  url                           String?  @db.Text
+  
+  // Video-related fields (from UI screenshots)
+  video_url                     String?  @db.Text
+  video_thumbnail               String?  @db.Text
+  video_duration                Int?     // in seconds
+  has_video                     Boolean  @default(false)
+  
+  // Image-related fields
+  images                        String?  @db.Text  // JSON string of image array
+  videos                        String?  @db.Text  // JSON string of image array
+  has_carousel                  Boolean  @default(false)
+  image_count                   Int?     @default(1)
+  
+  // Performance metrics (visible in your UI)
+  reach                         Int?
+  frequency                     Float?
+  clicks                        Int?
+  cpm                           Float?   // Cost per mille
+  cpc                           Float?   // Cost per click
+  ctr                           Float?   // Click through rate
+  conversion_rate               Float?
+  
+  // Targeting information
+  age_range                     String?  @db.Text  // JSON string
+  gender_targeting              String?  @db.Text  // JSON string
+  location_targeting            String?  @db.Text  // JSON string
+  interest_targeting            String?  @db.Text  // JSON string
+  behavior_targeting            String?  @db.Text  // JSON string
+  
+  // Ad timeline and status (from UI timestamps)
+  first_seen_date               DateTime?
+  last_seen_date                DateTime?
+  days_running                  Int?
+  ad_creation_time              DateTime?
+  estimated_audience_size       String?  // Can be range like "1,000-5,000"
+  
+  // Landing page information
+  landing_page_url              String?  @db.Text
+  domain                        String?
+  website_url                   String?  @db.Text
+  destination_url               String?  @db.Text
+  
+  // Additional creative details
+  headline                      String?  @db.Text
+  description                   String?  @db.Text
+  link_description              String?  @db.Text
+  primary_text                  String?  @db.Text
+  
+  // Social proof and engagement
+  like_count                    Int?
+  comment_count                 Int?
+  share_count                   Int?
+  reaction_count                Int?
+  total_engagement              Int?
+  
+  // Ad format and placement
+  ad_format                     String?
+  placement                     String?  @db.Text  // JSON string for multiple placements
+  device_targeting              String?  @db.Text  // JSON string
+  
+  // Geographic and demographic data
+  country_code                  String?  @db.VarChar(10)
+  region                        String?
+  languages                     String?  @db.Text  // JSON string
+  
+  // Advanced metrics
+  video_play_rate               Float?
+  video_completion_rate         Float?
+  engagement_rate               Float?
+  cost_per_engagement           Float?
+  
+  // Business related
+  objective                     String?  // Campaign objective
+  bid_strategy                  String?
+  optimization_goal             String?
+  
+  // Additional metadata
+  ad_status                     String?  @default("active")
+  review_status                 String?
+  policy_issues                 String?  @db.Text
+  
+  // Competitor analysis fields
+  brand_category                String?
+  industry                      String?
+  business_type                 String?
+  
+  // Search and filtering helpers
+  search_terms                  String?  @db.Text  // Original search terms used
+  scrape_source                 String?  @default("facebook_ads_library")
+  
+  createdAt                     DateTime @default(now())
+  updatedAt                     DateTime @updatedAt
+  savedBy SavedAd[]
+  // Indexes for better query performance
+  @@index([page_id])
+  @@index([advertiser_name])
+  @@index([country_code])
+  @@index([ad_delivery_start_time])
+  @@index([ad_delivery_stop_time])
+  @@index([is_active])
+  @@index([has_video])
+  @@index([spend])
+  @@index([impressions])
+  @@index([createdAt])
+  @@index([first_seen_date])
+  @@index([last_seen_date])
+
+  @@map("ad")
+}
+
+model SavedAd {
+  id       Int      @id @default(autoincrement())
+  user_id  Int
+  ad_id    Int
+  saved_at DateTime @default(now())
+  
+  // Relations
+  user User @relation(fields: [user_id], references: [id], onDelete: Cascade)
+  ad   Ad   @relation(fields: [ad_id], references: [id], onDelete: Cascade)
+  
+  // Ensure a user can't save the same ad twice
+  @@unique([user_id, ad_id])
+  @@index([user_id])
+  @@index([ad_id])
+  @@index([saved_at])
+  
+  @@map("saved_ad")
+}
+
+model SubscriptionPlan {
+  id             Int            @id @default(autoincrement())
+  name           String        
+  description    String
+  currency_code  String         @default("jk")
+  plan_type      PlanType       @default(normal)
+  billing_cycle  BillingCycle   
+  price          Decimal        @db.Decimal(10, 2)
+  discount          Decimal        @db.Decimal(10, 2)  @default(0.00)
+  duration_days  Int
+  features       String
+  is_active      Boolean        @default(true)
+  created_at     DateTime       @default(now())
+  updated_at     DateTime       @updatedAt
+
+  // Relations (if needed for user subscriptions)
+  // user_subscriptions UserSubscription[]
+
+  @@map("subscription_plans")
+}
+
+enum PlanType {
+  normal
+  special_offer
+  most_chosen
+
+  @@map("plan_type")
+}
+
+enum BillingCycle {
+  days
+  monthly
+  quarterly
+  annual
+  @@map("billing_cycle")
+}
+
+
